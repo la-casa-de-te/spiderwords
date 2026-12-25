@@ -1,0 +1,33 @@
+{
+  "name": "spiderword",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "26.15.1"
+  },
+  "scripts": {
+    "start": "npm run dev --",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "node --test",
+    "dev:sample": "vite --mode sample",
+    "build:sample": "tsc --noEmit && vite build --mode sample",
+    "preview:sample": "vite preview --mode sample",
+    "predev": "node scripts/check-dictionary.mjs",
+    "prebuild": "node scripts/check-dictionary.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.4.0",
+    "lucide-react": "^1.96.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9",
+    "vite": "^8.4.6"
+  }
+}

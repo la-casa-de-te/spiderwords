@@ -1,0 +1,9 @@
+Open English WordNet 2024
+Copyright and attribution: Open English WordNet Community, derived from Princeton WordNet.
+Source: https://github.com/globalwordnet/english-wordnet/releases/tag/2024-edition
+Dataset: https://en-word.net/static/english-wordnet-2024.xml.gz
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Spiderword converts the XML to sharded JSON, builds a lemma index, and derives
+display labels and hierarchy paths. It projects a subset of relation types.

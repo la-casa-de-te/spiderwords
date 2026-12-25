@@ -1,0 +1,56 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+@layer base {
+  body { overflow-wrap: anywhere; background: #f8f7f2; color: #182b28; }
+  button, summary { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-teal-700); outline-offset: 3px; }
+  h2[tabindex]:focus { outline: none; }
+}
+
+@layer components {
+  .panel { @apply rounded-[1.5rem] border border-stone-200 bg-white; }
+  .label { @apply text-sm font-semibold text-teal-950; }
+  .branch { @apply mt-5 border-t border-stone-200 pt-4; }
+  .count { @apply rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-700; }
+  .sense-link { @apply flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-stone-200 px-3 py-2 text-left text-sm font-medium hover:border-teal-700 hover:bg-teal-50; }
+  .sense-link span { @apply min-w-0 break-words; }
+  .sense-link small { @apply block break-all text-xs text-stone-600; }
+  .sense-link svg { @apply shrink-0 text-teal-800; }
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@layer theme {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --color-white: #202a2a;
+    --color-stone-100: #303d3c;
+    --color-stone-200: #394847;
+    --color-stone-300: #516462;
+    --color-stone-600: #b6c8c5;
+    --color-stone-700: #cbd8d6;
+    --color-teal-50: #2e4541;
+    --color-teal-700: #78cbb6;
+    --color-teal-800: #9de2ce;
+    --color-teal-950: #e0eee9;
+  }
+}
+
+@layer components {
+  .theme-toggle {
+    @apply inline-flex items-center gap-2 rounded-lg border border-stone-200 px-2.5 py-2 text-sm font-medium hover:bg-stone-100;
+  }
+}
+
+[data-theme="dark"] body { background: #151e1e; color: #e5eeec; }
+[data-theme="dark"] header { background: #1a2525; }
+[data-theme="dark"] .text-white { color: #fff; }
+[data-theme="dark"] [class*="bg-[#d6ebc5]"] { background: #afddc4; }
+[data-theme="dark"] [class*="bg-[#eef1e7]"],
+[data-theme="dark"] [class*="bg-[#e6efe8]"],
+[data-theme="dark"] [class*="hover:bg-[#edf2eb]"]:hover { background: #2e4541; }
+
+.sense-link { background-color: var(--color-white); }
+.sense-link:hover { background-color: var(--color-teal-50); }
+dialog { color: inherit; }
