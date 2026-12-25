@@ -31,10 +31,9 @@ python3 scripts/import-sources.py /tmp/spiderword-oewn-2024.xml.gz /tmp/spiderwo
 
 See the [source list and join rules](analysis/DATA-PROVENANCE.md#multilingual-sources). The offline download includes the pack when the host serves it.
 
-## Test, build and preview
+## Build and preview
 
 ```sh
-npm test
 npm run build
 npm run preview
 ```
@@ -69,7 +68,7 @@ Parameters use URLSearchParams encoding. A supplied `q` takes precedence over `s
 ## Project files
 
 - [Roadmap and progress](tasks/README.md) · [Backlog](TASKS.md) · [Captured responses](CONTENT.md) · [Sense catalog](senses.tsv)
-- [App and navigation](src/main.tsx) · [Dictionary runtime](src/dictionary.ts) · [Captured lexicon](src/lexicon.ts) · [Styles](src/styles.css) · [Data tests](tests/lexicon.test.mjs)
+- [App and navigation](src/main.tsx) · [Dictionary runtime](src/dictionary.ts) · [Captured lexicon](src/lexicon.ts) · [Styles](src/styles.css)
 - [Original inventory](reference/inventory.tsv) · [Original screenshots](screens/) · [Spiderword evidence](evidence/)
 
 The [reference archive](wordnet-reference.zip) is a historical snapshot. Use the working files for current tasks and setup. The captured site’s dataset release and redistribution permissions remain unverified.

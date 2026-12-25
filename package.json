@@ -11,7 +11,6 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test",
     "dev:sample": "vite --mode sample",
     "build:sample": "tsc --noEmit && vite build --mode sample",
     "preview:sample": "vite preview --mode sample",

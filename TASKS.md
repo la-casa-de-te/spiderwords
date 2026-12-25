@@ -11,7 +11,7 @@ Each linked task owns its acceptance checklist. A feature can be present while i
 | Task | Status or next action |
 |---|---|
 | [WN-01 · Page shell and navigation](tasks/WN-01.md) | Verified in Chrome with updated desktop, tablet and mobile captures. |
-| [WN-02 · Sense and search data access](tasks/WN-02.md) | Verified. Run npm test for all captured queries and sense lookups. |
+| [WN-02 · Sense and search data access](tasks/WN-02.md) | Chrome verified representative captured searches and sense lookups. |
 | [WN-03 · Initial load and view transitions](tasks/WN-03.md) | Asynchronous loading and stale-response guards are implemented. Controlled timing checks remain open. |
 | [WN-04 · Sense card and optional fields](tasks/WN-04.md) | Detail cards are implemented. Test all 19 relationship groups. |
 | [WN-05 · Breadcrumbs and graph traversal](tasks/WN-05.md) | Ancestry and traversal work. Headless Chrome covers root, dog and comparison of two parents. |

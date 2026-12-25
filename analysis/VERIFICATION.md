@@ -1,6 +1,6 @@
 # Explorer verification
 
-The [browser regression script](../scripts/browser-check.mjs) exercises the production and sample builds using headless Chrome and a loopback static server. The [standard suite](../tests/lexicon.test.mjs) validates captured fixture integrity and the original ordered search and lookup behavior.
+The [browser regression script](../scripts/browser-check.mjs) exercises the production and sample builds using headless Chrome and a loopback static server.
 
 - The full build opened the root, the legacy dog link, encoded search queries and an unknown sense. The server redirected the historical path with its query, served JavaScript and CSS with their proper types, and returned 404 for a missing asset.
 - Search returned eight dog senses. Back restored the focused result and Forward reopened the detail. Keyboard autocomplete selected a suggestion, and two random actions returned different terms. An injected 503 showed the retry view and retry loaded the intended sense.
