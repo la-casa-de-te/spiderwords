@@ -54,3 +54,19 @@
 .sense-link { background-color: var(--color-white); }
 .sense-link:hover { background-color: var(--color-teal-50); }
 dialog { color: inherit; }
+
+.word-graph {
+  background-color: var(--color-stone-100);
+  background-image: radial-gradient(var(--color-stone-300) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.word-node {
+  @apply absolute flex -translate-1/2 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 text-center text-sm;
+}
+
+.word-node:disabled { cursor: default; opacity: 0.65; }
+
+.word-node-current {
+  @apply border border-teal-700 bg-teal-50 text-teal-950;
+}

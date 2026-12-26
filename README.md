@@ -46,10 +46,10 @@ To run browser checks, build both variants and run `node scripts/browser-check.m
 
 ## Using Spiderword
 
-Search for **dog**, choose a meaning, and follow its broader, narrower or other related senses. The ancestry trail reflects the hierarchy. Browser Back and Forward follow visits and restore the prior result row and scroll position.
+Search for **dog**, choose a meaning, and select a linked word in the graph to center it and continue exploring. Filter by relationship to jump to links such as parts, similar meanings or antonyms. Search within larger neighborhoods or browse them with **Next** and **Previous**. The exploration trail lets you return to a sense you visited, and the ancestry links lead to broader senses. Browser Back and Forward follow visits and restore the prior result row and scroll position.
 
 - The dictionary matches complete words, phrases and exact release IDs. Typing at least two characters offers up to eight prefix matches. Search results are grouped by part of speech.
-- Sense cards show relationship explanations, examples, and immediate neighbor counts. Expand long lists to see every linked sense and its connector. Copy IDs, download JSON, bookmark senses or pin two branches and see their shared children.
+- Sense cards show relationship explanations, examples, and immediate neighbor counts. Choose **Show list view** to browse the hierarchy as lists. Copy IDs, download JSON, bookmark senses or pin two branches and see their shared children.
 - **Settings** controls appearance, recent searches, shortcuts and the optional offline download. **Help** shows the available shortcuts and explains sense IDs. Below 768px, use **Toggle navigation** to open search and the other navigation actions.
 - Search another language with **es:perro**, **fi:koira** or **it:cane**. Open **Words in other languages** on a sense to see linked words and their source IDs. The result cards use the English dictionary glosses.
 - **Random word** chooses a distinct headword from the active dictionary and opens its results.

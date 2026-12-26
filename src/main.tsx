@@ -7,7 +7,7 @@ import { appearanceValue, booleanValue, legacyAppearance, stringList, usePrefere
 import { MultilingualSources, MultilingualWords } from './multilingual'
 import { sourceLanguages } from './source-types'
 import { OfflineSettings } from './offline'
-import { InteractiveGraph } from './interactive-graph'
+import { InteractiveGraph, type TrailStep } from './interactive-graph'
 import { Connectors } from './neighborhood'
 import './styles.css'
 
@@ -99,18 +99,19 @@ function SenseActions({ sense, saved, toggleSave }: { sense: Sense; saved: boole
   </div>
 }
 
-function Detail({ sense, open, saved, toggleSave, compare, graphView, toggleGraph, search }: {
+function Detail({ sense, open, saved, toggleSave, compare, graphView, toggleGraph, search, trail, follow, revisit }: {
   sense: Sense; open: OpenSense; saved: boolean; toggleSave: () => void; compare: () => void
   graphView: boolean; toggleGraph: () => void; search: (query: string) => void
+  trail: TrailStep[]; follow: (id: string, relation: string) => void; revisit: (index: number) => void
 }) {
   const populated = (Object.entries(relationships) as [Relation, string][]).filter(([key]) => sense[key].length)
   return <>
     <nav aria-label="Ancestry" className="mb-5 flex flex-wrap items-center gap-2 text-xs text-stone-600">
       {sense.ancestors.map(id => <span className="flex min-w-0 items-center gap-2 break-all" key={id}>
-        <button className="underline-offset-4 hover:underline" onClick={() => open(id)}>{id}{!linkedLemma(sense, id) && <span> · {usingSample ? 'Outside sample' : 'Unavailable'}</span>}</button>
+        <button className="underline-offset-4 hover:underline" onClick={() => open(id)}>{displayWord(linkedLemma(sense, id) ?? id)}{!linkedLemma(sense, id) && <span> · {usingSample ? 'Outside sample' : 'Unavailable'}</span>}</button>
         <ChevronRight size={12} aria-hidden="true" />
       </span>)}
-      <span aria-current="page" className="break-all">{sense.name}</span>
+      <span aria-current="page" className="break-all">{displayWord(sense.lemma)}</span>
     </nav>
     <div className="grid min-w-0 grid-cols-1 gap-6">
       <article className="panel overflow-hidden">
@@ -122,6 +123,32 @@ function Detail({ sense, open, saved, toggleSave, compare, graphView, toggleGrap
           <h2 tabIndex={-1} className="mt-5 break-words font-serif text-5xl">{displayWord(sense.lemma)}</h2>
           <p className="mt-4 max-w-xl text-lg leading-relaxed text-[#e1eee9]">{sense.definition}</p>
         </div>
+        <aside className="border-b border-stone-200 p-4 sm:p-6" aria-label="Semantic neighborhood">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2"><Network size={19} aria-hidden="true" /><h3 className="font-semibold">Semantic neighborhood</h3></div>
+            <button className="theme-toggle" onClick={toggleGraph}>
+              {graphView ? 'Show list view' : 'Show interactive graph'}
+            </button>
+          </div>
+          {trail.length > 0 && <nav aria-label="Exploration trail" className="mt-3">
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              {trail.map((step, index) => <li key={index} className="flex items-center gap-1">
+                <button className="text-teal-800 underline underline-offset-2" onClick={() => revisit(index)}>{step.label}</button>
+                <span className="sr-only">{step.relation}</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </li>)}
+              <li aria-current="page" className="font-semibold">{displayWord(sense.lemma)}</li>
+            </ol>
+          </nav>}
+          {graphView ? <InteractiveGraph sense={sense} open={follow} /> : <Connectors>
+            <Branch title="Broader meanings (hypernyms)" ids={sense.hypernyms} open={open} sense={sense} />
+            <div data-current-node className="mt-5 flex items-center gap-2 rounded-xl bg-[#e6efe8] p-3 text-sm font-semibold">
+              <ArrowDown size={16} aria-hidden="true" /><span className="break-all">{sense.name}</span>
+            </div>
+            <Branch title="Narrower meanings (hyponyms)" ids={sense.hyponyms} open={open} sense={sense} />
+          </Connectors>}
+          {!graphView && !sense.hypernyms.length && !sense.hyponyms.length && <p className="mt-4 text-sm text-stone-600">This sense has no broader or narrower meanings in the hierarchy.</p>}
+        </aside>
         <div className="space-y-6 p-6 sm:p-9">
           <SenseActions sense={sense} saved={saved} toggleSave={toggleSave} />
           <button className="theme-toggle" onClick={compare}>Compare branches</button>
@@ -151,21 +178,6 @@ function Detail({ sense, open, saved, toggleSave, compare, graphView, toggleGrap
           </section>)}
         </div>
       </article>
-      <aside className="panel p-5 sm:p-6" aria-label="Semantic neighborhood">
-        <div className="flex items-center gap-2"><Network size={19} aria-hidden="true" /><h2 className="font-semibold">Semantic neighborhood</h2></div>
-        <p className="mt-2 text-sm text-stone-600">{sense.hypernyms.length} broader · {sense.hyponyms.length} narrower</p>
-        <button className="theme-toggle mt-3" onClick={toggleGraph}>
-          {graphView ? 'Show list view' : 'Show interactive graph'}
-        </button>
-        {graphView ? <InteractiveGraph sense={sense} open={open} /> : <Connectors>
-          <Branch title="Broader meanings (hypernyms)" ids={sense.hypernyms} open={open} sense={sense} />
-          <div data-current-node className="mt-5 flex items-center gap-2 rounded-xl bg-[#e6efe8] p-3 text-sm font-semibold">
-            <ArrowDown size={16} aria-hidden="true" /><span className="break-all">{sense.name}</span>
-          </div>
-          <Branch title="Narrower meanings (hyponyms)" ids={sense.hyponyms} open={open} sense={sense} />
-        </Connectors>}
-        {!sense.hypernyms.length && !sense.hyponyms.length && <p className="mt-4 text-sm text-stone-600">This sense has no broader or narrower meanings in the hierarchy.</p>}
-      </aside>
     </div>
   </>
 }
@@ -195,7 +207,7 @@ function Results({ query, results, open, search }: { query: string; results: Sen
       {senses.map(sense => <li key={sense.name}>
         <button className="group flex w-full items-center gap-4 rounded-lg p-3 text-left hover:bg-[#edf2eb]" data-result-id={sense.name} onClick={() => open(sense.name)}>
           <span className="min-w-0 flex-1">
-            <span className="break-all font-semibold">{sense.name}</span><span className="ml-2 text-xs text-stone-600">{sense.pos}</span>
+            <span className="font-semibold">{displayWord(sense.lemma)}</span><code className="ml-2 break-all text-xs text-stone-600">{sense.name}</code>
             <span className="mt-1 block text-sm text-stone-700">{sense.definition}</span>
           </span><ArrowRight className="shrink-0 text-teal-800" size={17} aria-hidden="true" />
         </button>
@@ -216,7 +228,7 @@ function App() {
   const [shortcuts, saveShortcuts] = usePreference('shortcuts', true, booleanValue)
   const [storageMessage, setStorageMessage] = useState('')
   const [overlay, setOverlay] = useState<'help' | 'settings' | 'bookmarks' | 'compare'>('help')
-  const [graphView, setGraphView] = useState(false)
+  const [graphView, setGraphView] = useState(true)
   const [slots, setSlots] = useState<[Sense | null, Sense | null]>([null, null])
   const [compareMessage, setCompareMessage] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -296,7 +308,7 @@ function App() {
       if (restoredPosition.current || !region.current) return
       const result = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.resultId : undefined
       if (result) resultFocus.current = result
-      history.replaceState({ position: { x: window.scrollX, y: window.scrollY, result: resultFocus.current } }, '')
+      history.replaceState({ ...history.state, position: { x: window.scrollX, y: window.scrollY, result: resultFocus.current } }, '')
     }
     const restore = (event: PopStateEvent) => {
       restoredPosition.current = event.state?.position ?? { x: 0, y: 0 }
@@ -333,7 +345,7 @@ function App() {
     }
   }, [view, requestedView])
 
-  function navigate(next: View, retainedQuery = input, forceHistory = false) {
+  function navigate(next: View, retainedQuery = input, forceHistory = false, trail: TrailStep[] = []) {
     setShowOptions(false)
     randomRequest.current += 1
     setRandomBusy(false)
@@ -348,9 +360,9 @@ function App() {
     restoredPosition.current = null
     if (forceHistory || url.href !== location.href) {
       const result = document.activeElement instanceof HTMLElement ? document.activeElement.dataset.resultId : undefined
-      history.replaceState({ position: { x: window.scrollX, y: window.scrollY, result: result ?? resultFocus.current } }, '')
+      history.replaceState({ ...history.state, position: { x: window.scrollX, y: window.scrollY, result: result ?? resultFocus.current } }, '')
       resultFocus.current = undefined
-      history.pushState(null, '', url)
+      history.pushState({ trail }, '', url)
     }
     shouldFocus.current = true
     setView(next)
@@ -450,7 +462,12 @@ function App() {
   else if ('results' in view && 'query' in view.request) content = <Results query={view.request.query} results={view.results} open={open} search={term => search(term)} />
   else if ('detail' in view && view.detail) {
     const detail = view.detail
+    const trail: TrailStep[] = history.state?.trail ?? []
     content = <Detail key={detail.name} sense={detail} open={open} saved={bookmarks.includes(detail.name)} compare={() => showOverlay('compare')}
+      trail={trail}
+      follow={(id, relation) => navigate({ sense: id }, input, false,
+        [...trail, { id: detail.name, label: displayWord(detail.lemma), relation }].slice(-12))}
+      revisit={index => navigate({ sense: trail[index].id }, input, true, trail.slice(0, index))}
       graphView={graphView} toggleGraph={() => setGraphView(current => !current)} search={term => search(term)}
       toggleSave={() => persisted(saveBookmarks(bookmarks.includes(detail.name)
         ? bookmarks.filter(id => id !== detail.name) : [...bookmarks, detail.name]))} />

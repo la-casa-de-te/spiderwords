@@ -1,59 +1,46 @@
-import { useId, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
-import { linkedLemma, lookupSense, sampleLinkLabels } from './dictionary'
-import { displayWord, type Sense } from './sense'
+import { useEffect, useId, useRef, useState, type FocusEvent, type PointerEvent } from 'react'
+import { linkedLemma, usingSample } from './dictionary'
+import { displayWord, relationships, type Relation, type Sense } from './sense'
 
-type Node = { id: string; label: string; level: number; available: boolean }
-type Edge = { parent: string; child: string }
 type Point = { x: number; y: number }
 type Transform = Point & { scale: number }
 
-const nodeWidth = 176
-const nodeHeight = 76
-const gap = 24
-const levelHeight = 144
+export type TrailStep = { id: string; label: string; relation: string }
+
+const nodeWidth = 124
+const nodeHeight = 58
+const pageSize = 8
 const defaultTransform = { x: 0, y: 0, scale: 1 }
 
-function addNeighbors(nodes: Map<string, Node>, edges: Map<string, Edge>, node: Node, sense: Sense) {
-  for (const [ids, direction] of [[sense.hypernyms, -1], [sense.hyponyms, 1]] as const) {
-    for (const id of ids) {
+function groupsFor(sense: Sense) {
+  const groups = [
+    { title: 'Broader meanings', label: 'Broader', ids: sense.hypernyms },
+    { title: 'Narrower meanings', label: 'Narrower', ids: sense.hyponyms },
+    ...(Object.entries(relationships) as [Relation, string][]).map(([key, title]) => ({
+      title, label: title, ids: sense[key],
+    })),
+    { title: 'Antonyms', label: 'Antonym', ids: sense.antonyms?.map(([, , id]) => id) ?? [] },
+  ]
+  return groups.filter(group => group.ids.length)
+}
+
+function neighbors(sense: Sense, groups: ReturnType<typeof groupsFor>) {
+  const nodes = new Map<string, { id: string; label: string; available: boolean; relations: string[] }>()
+  for (const group of groups) {
+    for (const id of group.ids) {
+      if (id === sense.name) continue
+      const existing = nodes.get(id)
+      if (existing) {
+        if (!existing.relations.includes(group.label)) existing.relations.push(group.label)
+        continue
+      }
       const lemma = linkedLemma(sense, id)
-      if (!nodes.has(id)) nodes.set(id, {
-        id, label: displayWord(lemma ?? id), level: node.level + direction, available: Boolean(lemma),
-      })
-      const [parent, child] = direction === -1 ? [id, node.id] : [node.id, id]
-      edges.set(`${parent}:${child}`, { parent, child })
+      // Imported antonyms already carry a label and a verified target synset.
+      const opposite = sense.antonyms?.find(([, , target]) => target === id)?.[1]
+      nodes.set(id, { id, label: displayWord(opposite || lemma || id), available: Boolean(lemma || opposite), relations: [group.label] })
     }
   }
-}
-
-function initialGraph(sense: Sense) {
-  const selected = { id: sense.name, label: displayWord(sense.lemma), level: 0, available: true }
-  const nodes = new Map([[selected.id, selected]])
-  const edges = new Map<string, Edge>()
-  addNeighbors(nodes, edges, selected, sense)
-  return { nodes, edges, expanded: new Set([selected.id]) }
-}
-
-function layout(nodes: Iterable<Node>, centerId: string) {
-  const rows = new Map<number, Node[]>()
-  for (const node of nodes) {
-    const row = rows.get(node.level) ?? []
-    row.push(node)
-    rows.set(node.level, row)
-  }
-  const points = new Map<string, Point>()
-  for (const [level, row] of rows) {
-    row.forEach((node, index) => points.set(node.id, {
-      x: (index - (row.length - 1) / 2) * (nodeWidth + gap),
-      y: level * levelHeight,
-    }))
-  }
-  const selected = points.get(centerId)!
-  for (const point of points.values()) {
-    if (point !== selected) point.x -= selected.x
-  }
-  selected.x = 0
-  return points
+  return [...nodes.values()]
 }
 
 function center(points: Iterable<Point>): Point {
@@ -68,42 +55,34 @@ function distance(points: Iterable<Point>) {
   return b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 1
 }
 
-export function InteractiveGraph({ sense, open }: { sense: Sense; open: (id: string) => void }) {
-  const [graph, setGraph] = useState(() => initialGraph(sense))
-  const [transform, setTransform] = useState(defaultTransform)
-  const [loading, setLoading] = useState(new Set<string>())
-  const [message, setMessage] = useState('')
+export function InteractiveGraph({ sense, open }: {
+  sense: Sense
+  open: (id: string, relation: string) => void
+}) {
+  const [filter, setFilter] = useState('')
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
+  const [transform, setTransform] = useState<Transform>(defaultTransform)
   const viewport = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const element = viewport.current!
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
   const pointers = useRef(new Map<number, Point>())
   const arrow = useId()
-  const points = layout(graph.nodes.values(), sense.name)
-
-  async function expand(node: Node) {
-    setLoading(ids => new Set(ids).add(node.id))
-    setMessage('')
-    try {
-      const record = await lookupSense(node.id)
-      if (!record) {
-        setMessage(`${node.id} is unavailable.`)
-        return
-      }
-      const associated = await sampleLinkLabels(record)
-      setGraph(previous => {
-        const nodes = new Map(previous.nodes)
-        const edges = new Map(previous.edges)
-        addNeighbors(nodes, edges, node, associated)
-        return { nodes, edges, expanded: new Set(previous.expanded).add(node.id) }
-      })
-    } catch {
-      setMessage(`Could not expand ${node.id}. Try again.`)
-    } finally {
-      setLoading(ids => {
-        const remaining = new Set(ids)
-        remaining.delete(node.id)
-        return remaining
-      })
-    }
-  }
+  const groups = groupsFor(sense)
+  const related = neighbors(sense, groups.filter(group => !filter || group.title === filter))
+  const term = displayWord(query.trim()).toLowerCase()
+  const nodes = related.filter(node => node.label.toLowerCase().includes(term) || node.id.toLowerCase().includes(term))
+  const visible = nodes.slice(page * pageSize, (page + 1) * pageSize)
+  // Fill opposite sides of the center first and add outer rows as the page fills.
+  const points = visible.map((_, index) => ({
+    x: (index % 2 ? 1 : -1) * Math.max(66, Math.min(155, width / 2 - nodeWidth / 2 - 12)),
+    y: [-71, 71, -139, 139][Math.floor(index / 2)],
+  }))
 
   function zoom(factor: number) {
     setTransform(current => ({ ...current, scale: Math.min(2.5, Math.max(0.025, current.scale * factor)) }))
@@ -111,13 +90,9 @@ export function InteractiveGraph({ sense, open }: { sense: Sense; open: (id: str
 
   function fit() {
     const box = viewport.current!.getBoundingClientRect()
-    const coordinates = [...points.values()]
-    const left = Math.min(...coordinates.map(point => point.x)) - nodeWidth / 2
-    const right = Math.max(...coordinates.map(point => point.x)) + nodeWidth / 2
-    const top = Math.min(...coordinates.map(point => point.y)) - nodeHeight / 2
-    const bottom = Math.max(...coordinates.map(point => point.y)) + nodeHeight / 2
-    const scale = Math.min(1, (box.width - gap) / (right - left), (box.height - gap) / (bottom - top))
-    setTransform({ x: -(left + right) * scale / 2, y: -(top + bottom) * scale / 2, scale })
+    const graphWidth = 2 * Math.max(0, ...points.map(point => Math.abs(point.x))) + nodeWidth
+    const height = 2 * Math.max(0, ...points.map(point => Math.abs(point.y))) + nodeHeight
+    setTransform({ x: 0, y: 0, scale: Math.min(1, (box.width - 16) / graphWidth, (box.height - 16) / height) })
   }
 
   function pointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -159,50 +134,78 @@ export function InteractiveGraph({ sense, open }: { sense: Sense; open: (id: str
     }
   }
 
+  function changePage(next: number) {
+    setPage(next)
+    setTransform(defaultTransform)
+  }
+
   return <div className="mt-4">
-    <p className="mb-2 text-sm text-stone-600">Arrows point from broader to narrower senses.</p>
-    <div className="mb-2 flex flex-wrap gap-2">
-      <button className="theme-toggle" onClick={() => zoom(1.25)}>Zoom in</button>
-      <button className="theme-toggle" onClick={() => zoom(0.8)}>Zoom out</button>
-      <button className="theme-toggle" onClick={fit}>Fit graph</button>
-      <button className="theme-toggle" onClick={() => setTransform(defaultTransform)}>Reset view</button>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <label className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        Relationship
+        <select className="theme-toggle max-w-full" value={filter} onChange={event => {
+          setFilter(event.target.value)
+          setQuery('')
+          changePage(0)
+        }}>
+          <option value="">All relationships</option>
+          {groups.map(group => <option key={group.title}>{group.title}</option>)}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-2" aria-label="Graph controls" role="group">
+        <button className="theme-toggle" aria-label="Zoom in" onClick={() => zoom(1.25)}>＋</button>
+        <button className="theme-toggle" aria-label="Zoom out" onClick={() => zoom(0.8)}>−</button>
+        <button className="theme-toggle" onClick={fit}>Fit graph</button>
+      </div>
     </div>
-    {message && <p role="status" className="mb-2 text-sm">{message}</p>}
-    <div ref={viewport} aria-label="Interactive neighborhood" className="relative h-96 touch-none overflow-clip rounded-xl border border-stone-200 bg-stone-100"
+    {related.length > pageSize && <input type="search" aria-label="Find linked senses"
+      placeholder="Find linked senses" className="mb-3 w-full rounded-lg border border-stone-200 px-3 py-2 text-sm"
+      value={query} onChange={event => {
+        setQuery(event.target.value)
+        changePage(0)
+      }} />}
+    <div ref={viewport} role="group" aria-label="Interactive neighborhood"
+      className="word-graph relative h-[22rem] touch-none overflow-clip rounded-xl border border-stone-200"
       onPointerDown={pointerDown} onPointerMove={pointerMove}
       onLostPointerCapture={event => pointers.current.delete(event.pointerId)}>
       <div className="absolute left-1/2 top-1/2 origin-top-left"
         style={{ transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})` }}>
         <svg aria-hidden="true" focusable="false" className="pointer-events-none absolute h-px w-px overflow-visible text-teal-700">
-          <defs><marker id={arrow} markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
-            <path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor" />
+          <defs><marker id={arrow} markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+            <path d="M 0 0 L 7 3.5 L 0 7 z" fill="currentColor" />
           </marker></defs>
-          {[...graph.edges.values()].map(({ parent, child }) => {
-            const start = points.get(parent)!
-            const end = points.get(child)!
-            const forward = Math.sign(end.y - start.y)
-            const side = Math.sign(end.x - start.x)
-            return <line key={`${parent}:${child}`}
-              x1={start.x + (forward ? 0 : side * nodeWidth / 2)} y1={start.y + forward * nodeHeight / 2}
-              x2={end.x - (forward ? 0 : side * nodeWidth / 2)} y2={end.y - forward * nodeHeight / 2}
-              stroke="currentColor" markerEnd={`url(#${arrow})`} />
+          {visible.map((node, index) => {
+            const point = points[index]
+            const direction = Math.sign(point.y)
+            const innerX = point.x - Math.sign(point.x) * nodeWidth / 2
+            return <path key={node.id} d={`M 0 ${direction * nodeHeight / 2} C 0 ${point.y}, 0 ${point.y}, ${innerX} ${point.y}`}
+              fill="none" stroke="currentColor" markerEnd={`url(#${arrow})`} />
           })}
         </svg>
-        {[...graph.nodes.values()].map(node => {
-          const point = points.get(node.id)!
-          return <div key={node.id} className="panel absolute flex flex-col items-center justify-center rounded-xl px-2 text-center"
-            style={{ left: point.x - nodeWidth / 2, top: point.y - nodeHeight / 2, width: nodeWidth, height: nodeHeight }}
-            onFocus={reveal}>
-            <button className="max-w-full truncate text-sm font-semibold underline-offset-2 hover:underline"
-              aria-current={node.id === sense.name ? 'true' : undefined} aria-label={`${node.label}, ${node.id}`}
-              disabled={node.id === sense.name} onClick={() => open(node.id)}>{node.label}</button>
-            <code className="max-w-full truncate text-xs text-stone-600">{node.id}</code>
-            {node.available && !graph.expanded.has(node.id) && <button className="text-xs text-teal-800 underline"
-              disabled={loading.has(node.id)} aria-label={`Expand ${node.label}, ${node.id}`}
-              onClick={() => expand(node)}>{loading.has(node.id) ? 'Loading…' : 'Expand'}</button>}
-          </div>
-        })}
+        <div aria-current="true" className="word-node word-node-current" style={{ width: nodeWidth, height: nodeHeight }}>
+          <span className="text-xs">Current sense</span>
+          <strong className="line-clamp-2">{displayWord(sense.lemma)}</strong>
+        </div>
+        {visible.map((node, index) => <button key={node.id} className="word-node panel hover:border-teal-700 hover:bg-teal-50"
+          style={{ left: points[index].x, top: points[index].y, width: nodeWidth, height: nodeHeight }}
+          onFocus={reveal} disabled={!node.available}
+          aria-label={`${node.label}, ${node.relations.join(', ')}, ${node.id}`}
+          title={`${node.label} · ${node.relations.join(', ')} · ${node.id}`}
+          onClick={() => open(node.id, node.relations.join(', '))}>
+          <strong className="line-clamp-2 leading-tight">{node.label}</strong>
+          <span className="w-full truncate text-[11px] text-teal-800" title={node.relations.join(', ')}>{node.available ? node.relations.join(', ') : usingSample ? 'Outside sample' : 'Unavailable'}</span>
+        </button>)}
       </div>
+    </div>
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+      <p role="status" className="text-sm text-stone-600">{nodes.length
+        ? `${page * pageSize + 1}–${page * pageSize + visible.length} of ${nodes.length} linked senses`
+        : term ? 'No matching linked senses.' : 'No linked senses for this relationship.'}</p>
+      {nodes.length > pageSize && <div className="flex gap-2">
+        <button className="theme-toggle disabled:opacity-50" disabled={!page} onClick={() => changePage(page - 1)}>Previous</button>
+        <button className="theme-toggle disabled:opacity-50" disabled={(page + 1) * pageSize >= nodes.length}
+          onClick={() => changePage(page + 1)}>Next</button>
+      </div>}
     </div>
   </div>
 }
